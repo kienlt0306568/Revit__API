@@ -1,41 +1,59 @@
-﻿
+﻿using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using System.Collections.ObjectModel;
+using Autodesk.Revit.UI.Selection;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using System.Windows.Forms;
+
 namespace ClassLibrary1
 {
-    [Autodesk.Revit.Attributes.Transaction(Autodesk.Revit.Attributes.TransactionMode.Manual)]
+    [Transaction(TransactionMode.Manual)]
     public class Class1 : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
             UIDocument uidoc = commandData.Application.ActiveUIDocument;
-            ICollection<ElementId> selectedIds = uidoc.Selection.GetElementIds();
-            Autodesk.Revit.UI.TaskDialog.Show("Revit", "Số lượng đối tượng được chọn:" + selectedIds.Count.ToString());
-            ICollection<ElementId> selectedWallIds = new List<ElementId>();
-            foreach (ElementId id in selectedIds)
-            {
-                Element elements1 = uidoc.Document.GetElement(id);
-                if (elements is Wall)
-                {
-                    selectedWallIds.Add(id);
+            Document doc = uidoc.Document;
+            Selection selElement = uidoc.Selection; //Cần chọn đối tượng trước
 
-                }
-                // Set the created element set as current select element set.
-                uidoc.Selection.SetElementIds(selectedWallIds);
-                if (0 != selectedWallIds.Count)
+            StringBuilder strTemp = new StringBuilder();
+            foreach (ElementId eleId in selElement.GetElementIds())
+            {
+                Element elem = doc.GetElement(eleId);
+                strTemp.AppendLine("Đây là đối tượng " + elem.Category.Name);
+                if (elem.Category.Name == "Walls" || elem.Category.Name == "Structural Columns" ||
+                    elem.Category.Name == "Structural Framing" || elem.Category.Name == "Doors" ||
+                    elem.Category.Name == "Windows")
                 {
-                    Autodesk.Revit.UI.TaskDialog.Show("Revit", selectedWallIds.Count.ToString() + " Đối tượng Tường đã được chọn!");
+                    strTemp.AppendLine(getCoordinateString(elem));
                 }
-                else
-                {
-                    Autodesk.Revit.UI.TaskDialog.Show("Revit", "Không có đối tượng tường nào được chọn!");
-                }
-                
             }
+            MessageBox.Show(strTemp.ToString());
             return Result.Succeeded;
+        }
+
+        private string getCoordinateString(Element elem)
+        {
+            string position = "default";
+            LocationPoint locationPoint = elem.Location as LocationPoint;
+            if (locationPoint != null)
+            {
+                XYZ point = locationPoint.Point as XYZ;
+                position = "Point" + point.ToString();
+            }
+
+            LocationCurve locationCurve = elem.Location as LocationCurve;
+            if (locationCurve != null)
+            {
+                Line locationLine = locationCurve.Curve as Line;
+                XYZ startPoint = locationLine.GetEndPoint(0);
+                XYZ endPoint = locationLine.GetEndPoint(1);
+                position = "Start Point:" + startPoint.ToString() + "\nEnd Point" + endPoint.ToString();
+            }
+            return position;
         }
     }
 }
-
