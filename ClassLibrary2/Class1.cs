@@ -1,41 +1,39 @@
-﻿
+﻿using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using System.Collections.ObjectModel;
+using Autodesk.Revit.UI.Selection;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using System.Windows.Forms;
+
 namespace ClassLibrary1
 {
-    [Autodesk.Revit.Attributes.Transaction(Autodesk.Revit.Attributes.TransactionMode.Manual)]
+    [Transaction(TransactionMode.Manual)]
     public class Class1 : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
             UIDocument uidoc = commandData.Application.ActiveUIDocument;
-            ICollection<ElementId> selectedIds = uidoc.Selection.GetElementIds();
-            Autodesk.Revit.UI.TaskDialog.Show("Revit", "Số lượng đối tượng được chọn:" + selectedIds.Count.ToString());
-            ICollection<ElementId> selectedWallIds = new List<ElementId>();
-            foreach (ElementId id in selectedIds)
-            {
-                Element elements1 = uidoc.Document.GetElement(id);
-                if (elements is Wall)
-                {
-                    selectedWallIds.Add(id);
+            ICollection<ElementId> ids = uidoc.Selection.GetElementIds();
+            Document doc = uidoc.Document;
 
-                }
-                // Set the created element set as current select element set.
-                uidoc.Selection.SetElementIds(selectedWallIds);
-                if (0 != selectedWallIds.Count)
+            Transaction trans = new Transaction(doc);
+            trans.Start("Delete element");
+            List<ElementId> deletedTotal = new List<ElementId>();
+            foreach (ElementId elemId in ids)
+            {
+                ICollection<ElementId> deletedItems = doc.Delete(elemId);
+                foreach (ElementId id in deletedItems)
                 {
-                    Autodesk.Revit.UI.TaskDialog.Show("Revit", selectedWallIds.Count.ToString() + " Đối tượng Tường đã được chọn!");
+                    deletedTotal.Add(id);
+                    Element elem = doc.GetElement(id);
                 }
-                else
-                {
-                    Autodesk.Revit.UI.TaskDialog.Show("Revit", "Không có đối tượng tường nào được chọn!");
-                }
-                
             }
+            trans.Commit();
+            MessageBox.Show("Bạn đã xóa " + deletedTotal.Count + "đối tượng, bao gồm cả đối tượng invisible");
             return Result.Succeeded;
         }
     }
 }
-
